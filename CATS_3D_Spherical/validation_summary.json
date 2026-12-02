@@ -1,0 +1,99 @@
+{
+  "class": "CATS3D_Spherical",
+  "convolution_entry": "KillTheCat",
+  "modules": [
+    "kernel_calculation",
+    "direct_cf",
+    "fit"
+  ],
+  "kernel_checks": [
+    {
+      "PW": 16,
+      "bytes": 4037760,
+      "byte_identical": true,
+      "sha256": "a81121788a3cc7d89cbdb1777bfb85b9794d457152821d0a886c6d78186e2ef6"
+    },
+    {
+      "PW": 64,
+      "bytes": 4037760,
+      "byte_identical": true,
+      "sha256": "9b469693a34cabe288cb04564636b2e614c7525bf5c40d70cb0728e3feb50678"
+    },
+    {
+      "PW": 96,
+      "bytes": 4037760,
+      "byte_identical": true,
+      "sha256": "64676fb19baf8751a610f116aa6db9d3e9925d4f5ffc2080c487d4b415bea361"
+    }
+  ],
+  "fit_all_sources_two_mt": [
+    {
+      "source": "resonance",
+      "mt": "02to04",
+      "maximum_CF_difference": {
+        "hCATS3D_best_meanQ": 2.220446049250313e-16,
+        "hFineSmearedShape": 0.0
+      },
+      "absolute_PML_difference": 9.953510016202927e-09,
+      "PML": 26406.157978054347
+    },
+    {
+      "source": "resonance",
+      "mt": "04to15",
+      "maximum_CF_difference": {
+        "hCATS3D_best_meanQ": 2.220446049250313e-16,
+        "hFineSmearedShape": 0.0
+      },
+      "absolute_PML_difference": 4.2018655221909285e-10,
+      "PML": 11573.35038879628
+    },
+    {
+      "source": "gaussian",
+      "mt": "02to04",
+      "maximum_CF_difference": {
+        "hCATS3D_best_meanQ": 2.220446049250313e-16,
+        "hFineSmearedShape": 0.0
+      },
+      "absolute_PML_difference": 4.3655745685100555e-10,
+      "PML": 37700.18941119516
+    },
+    {
+      "source": "gaussian",
+      "mt": "04to15",
+      "maximum_CF_difference": {
+        "hCATS3D_best_meanQ": 4.440892098500626e-16,
+        "hFineSmearedShape": 0.0
+      },
+      "absolute_PML_difference": 2.268279786221683e-09,
+      "PML": 15111.354976358032
+    }
+  ],
+  "installed_library_checks": [
+    {
+      "source": "resonance",
+      "mt": "02to04",
+      "maximum_CF_difference": {
+        "hCATS3D_best_meanQ": 2.220446049250313e-16,
+        "hFineSmearedShape": 0.0
+      },
+      "absolute_PML_difference": 6.111804395914078e-10,
+      "PML": 26406.15797806369
+    },
+    {
+      "source": "gaussian",
+      "mt": "04to15",
+      "maximum_CF_difference": {
+        "hCATS3D_best_meanQ": 4.440892098500626e-16,
+        "hFineSmearedShape": 0.0
+      },
+      "absolute_PML_difference": 6.366462912410498e-10,
+      "PML": 15111.354976359664
+    }
+  ],
+  "direct_CF_check": {
+    "out": 4.440892098500626e-16,
+    "side": 4.440892098500626e-16,
+    "long": 4.440892098500626e-16
+  },
+  "original_results_preserved": true
+}

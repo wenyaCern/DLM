@@ -1,0 +1,2 @@
+add_executable(build_kernel_CATS3D_Spherical build_kernel.cpp)
+configure_spherical_target(build_kernel_CATS3D_Spherical)

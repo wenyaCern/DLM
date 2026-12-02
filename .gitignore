@@ -18,3 +18,12 @@ CATS_TUTORIAL_2019/CMake/*
 !CATS_TUTORIAL_2019/CMake/RUN_EXEC.sh
 CATS_TUTORIAL_2019/OutputFiles/*
 !CATS_TUTORIAL_2019/OutputFiles/.dummy
+
+# Spherical calculation: source is versioned, generated data/builds stay local.
+/CATS_3D_Spherical/build/
+/CATS_3D_Spherical/cache/
+/CATS_3D_Spherical/results/
+/CATS_3D_Spherical/**/__pycache__/
+/CATS/spherical_validation/
+/CATS_3D/other/build_spherical/
+/CATS_3D/fit/spherical/__pycache__/

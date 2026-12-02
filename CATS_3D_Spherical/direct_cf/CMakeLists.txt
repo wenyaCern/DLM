@@ -1,0 +1,2 @@
+add_executable(direct_cf_CATS3D_Spherical direct_cf.cpp)
+configure_spherical_target(direct_cf_CATS3D_Spherical)

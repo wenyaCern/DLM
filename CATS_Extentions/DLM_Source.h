@@ -792,6 +792,7 @@ struct ResoPair3D {
 };
 
 class DLM_CleverReso3D : public CatsSource {
+    friend class CATS3D_Spherical;
 public:
     enum CoreMode3D {
         cmSeparableStable = 0,

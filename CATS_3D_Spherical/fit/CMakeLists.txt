@@ -1,0 +1,2 @@
+add_executable(fit_CATS3D_Spherical fit_CATS3D_Spherical.cpp)
+configure_spherical_target(fit_CATS3D_Spherical)

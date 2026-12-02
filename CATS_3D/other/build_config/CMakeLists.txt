@@ -211,3 +211,15 @@ add_executable(scan_radius_external_kernel_CATS3D
 )
 configure_cats3d_target(scan_radius_external_kernel_CATS3D)
 target_link_libraries(scan_radius_external_kernel_CATS3D PRIVATE FitCATS3D)
+
+# Spherical convolution uses the same legacy cache layout and numerical pipeline.
+add_executable(fit_CATS3D_Spherical
+  ${CATS3D_ROOT}/fit/spherical/fit_CATS3D_Spherical.cpp
+)
+configure_cats3d_target(fit_CATS3D_Spherical)
+target_compile_definitions(fit_CATS3D_Spherical PRIVATE CATS_REPOSITORY_ROOT="${CATS3D_ROOT}/..")
+
+add_executable(build_kernel_CATS3D_Spherical
+  ${CATS3D_ROOT}/kernel_generation/build_kernel_CATS3D_Spherical.cpp
+)
+configure_cats3d_target(build_kernel_CATS3D_Spherical)
