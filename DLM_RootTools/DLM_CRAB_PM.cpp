@@ -1,4 +1,5 @@
 #include "DLM_CRAB_PM.h"
+#include <cmath>
 #include "TRandom3.h"
 #include "TH1F.h"
 #include "TString.h"
@@ -329,31 +330,31 @@ void DLM_CRAB_PM::RunPhasemaker(unsigned Seed){
     for(unsigned uEvents=0; uEvents<NumEvents; uEvents++){
         if(fptr) fprintf(fptr,"%10u%12u%10.3lf%10.3lf\n",uEvents+1,NumPerEvent,0.0,0.0);
         for(i=0;i<NumPerEvent;i++){
-            id=(unsigned)floor(NumSpecies*rangen.Uniform());
+            id=(unsigned)std::floor(NumSpecies*rangen.Uniform());
             if(ParticleMass[id]/Temperature>8.0){
             pmag2=0.0;
             p[kx] = rangen.Gaus();
             p[ky] = rangen.Gaus();
             p[kz] = rangen.Gaus();
             for(alpha=1;alpha<4;alpha++) {
-                p[alpha]=sqrt(Temperature*ParticleMass[id])*p[alpha];
+                p[alpha]=std::sqrt(Temperature*ParticleMass[id])*p[alpha];
                 pmag2=pmag2+p[alpha]*p[alpha];
             }
-            p[energy]=sqrt(pmag2+ParticleMass[id]*ParticleMass[id]);
+            p[energy]=std::sqrt(pmag2+ParticleMass[id]*ParticleMass[id]);
             }
             else{
                 do{
-                    pmag=-Temperature*log(rangen.Uniform()*rangen.Uniform()*rangen.Uniform());
-                    p[energy]=sqrt(ParticleMass[id]*ParticleMass[id]+pmag*pmag);
-                    weight=exp(-(p[energy]-pmag)/Temperature);
+                    pmag=-Temperature*std::log(rangen.Uniform()*rangen.Uniform()*rangen.Uniform());
+                    p[energy]=std::sqrt(ParticleMass[id]*ParticleMass[id]+pmag*pmag);
+                    weight=std::exp(-(p[energy]-pmag)/Temperature);
                 }
                 while(rangen.Uniform()>weight);
                 cthet=1.0-2.0*rangen.Uniform();
-                sthet=sqrt(1.0-cthet*cthet);
+                sthet=std::sqrt(1.0-cthet*cthet);
                 phi=2.0*Pi*rangen.Uniform();
                 p[kz]=pmag*cthet;
-                p[kx]=pmag*sthet*cos(phi);
-                p[ky]=pmag*sthet*sin(phi);
+                p[kx]=pmag*sthet*std::cos(phi);
+                p[ky]=pmag*sthet*std::sin(phi);
             }
     /*
             r[tau] = rangen.Gaus();
@@ -379,7 +380,7 @@ void DLM_CRAB_PM::RunPhasemaker(unsigned Seed){
                 i+1,ParticleSpecies[id],p[kx]/1000.0,p[ky]/1000.0,p[kz]/1000.0,p[energy]/1000.0,
                 ParticleMass[id]/1000.0,r[rx],r[ry],r[rz],r[tau]);
 
-            IntegratedSource[id]->Fill(sqrt(r[rx]*r[rx]+r[ry]*r[ry]+r[rz]*r[rz]));
+            IntegratedSource[id]->Fill(std::sqrt(r[rx]*r[rx]+r[ry]*r[ry]+r[rz]*r[rz]));
         }
     }
 
