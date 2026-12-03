@@ -1,0 +1,93 @@
+{
+  "source": "gaussian",
+  "betaT": 0,
+  "cDeltaTimeFm": 0,
+  "kernel_sha256": "96988d1166ad22d9e1dce21a51923f3040e21f5c71227ff510b8ff0024483381",
+  "centrality": "0-10%",
+  "fit_cube_GeV": [
+    -0.2,
+    0.2
+  ],
+  "samples": {
+    "mt02to04": {
+      "long_lived_fraction": 0.15,
+      "mt_range": [
+        0.2,
+        0.4
+      ],
+      "raw_mt_indices": [
+        0
+      ],
+      "lambda_object": "hLambdaGen_analysis_cut_mt1",
+      "initial_radii": [
+        8.246625425,
+        7.050399128,
+        8.165535132,
+        0.092613446
+      ]
+    },
+    "mt04to15": {
+      "long_lived_fraction": 0.122,
+      "mt_range": [
+        0.4,
+        1.5
+      ],
+      "raw_mt_indices": [
+        1
+      ],
+      "lambda_object": "hLambdaGen_analysis_cut_mt2",
+      "initial_radii": [
+        6.0,
+        5.7,
+        6.2,
+        0.0
+      ]
+    }
+  },
+  "package_root": "..",
+  "executable": "build/bin/fit_CATS3D_Spherical",
+  "kernel": "${FARM_INPUT_ROOT}/kernel_calculation/kernel_PW96_coulombPhase.bin",
+  "smearing_file": "${FARM_INPUT_ROOT}/inputs/smearing_200Bins.root",
+  "lambda_files": {
+    "pip": "${FARM_INPUT_ROOT}/inputs/formal_cent0to10/lambda_gen_cent0-10%_piPlus_afterDcaCut.root",
+    "pim": null
+  },
+  "data_roots": {
+    "pip": "${FARM_INPUT_ROOT}/farm/bootstrap_inputs_cent0to10"
+  },
+  "nominal_pattern": "nominal.root",
+  "replica_pattern": "replica_{replica:03d}.root",
+  "shared_root": "${FARM_INPUT_ROOT}/farm/shared",
+  "nominal_root": "results/nominal_folded_cent0to10",
+  "bootstrap_root": "results/bootstrap_folded_cent0to10",
+  "state_root": "results/task_state",
+  "bootstrap_baseline": "refit",
+  "plot_mode": "none",
+  "warm_start_mt": [
+    "mt04to15"
+  ],
+  "me_qn_indices": [
+    0
+  ],
+  "blas_threads": 1,
+  "packed_selection": {
+    "source_phi_indices": [
+      0,
+      23,
+      11,
+      12
+    ],
+    "ME_source_qn": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "SE_source_qn": [
+      0,
+      4
+    ],
+    "note": "Storage phi0 contains four source phi bins; storage ME qn0 contains all five source qn; storage mt1 contains raw mt1+mt2. No further fold or qn/mt sum on farm."
+  }
+}

@@ -1,0 +1,13 @@
+/build/
+/results/
+/tasks/
+/shared/
+/bootstrap_inputs*/
+/bootstrap_transfer*
+/state/
+__pycache__/
+*.root
+*.bin
+*.zip
+*.log
+env.sh

@@ -27,3 +27,9 @@ CATS_TUTORIAL_2019/OutputFiles/*
 /CATS/spherical_validation/
 /CATS_3D/other/build_spherical/
 /CATS_3D/fit/spherical/__pycache__/
+
+# External farm bootstrap data and generated files.
+/CATS_3D_Spherical/inputs/
+/CATS_3D_Spherical/kernel_calculation/*.bin
+/CATS_3D_Spherical/build*/
+/CATS_3D_Spherical/farm/bootstrap_transfer*/

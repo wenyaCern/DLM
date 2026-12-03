@@ -1,4 +1,5 @@
 #include "CATS3D_Spherical.h"
+#include "CATS3D_LCMSBoost.h"
 #include "DLM_Random.h"
 #include "DLM_Source.h"
 #include <TFile.h>
@@ -247,7 +248,11 @@ struct CATS3D_Spherical::Impl {
     std::string kernelFile;
     ResonanceLoaderConfig sourceInput;
     SourceMode sourceMode = sGaussian;
+    static constexpr int LCMS_NU = 96, LCMS_NP = 256;
+    std::vector<double> kernelAngularLCMS, radialScaleLCMS, muLCMS, mwLCMS;
     std::array<double, 4> parameters{{8, 7, 8, 0}}, reference{{8, 7, 8, 0}};
+    bool fullGaussian = false, halfGaussianGrid = false;
+    std::array<double,2> longitudinalCross{{0,0}};
     bool referenceSet = false, initialized = false, ready = false;
     unsigned long mcIterations = 20000000;
     unsigned seed = 117;
@@ -259,6 +264,7 @@ struct CATS3D_Spherical::Impl {
     std::vector<unsigned short> qindex;
     std::vector<double> response[3];
     double norm = 1;
+    double betaT = 0, gammaT = 1, cDeltaTime = 0;
     std::unique_ptr<DLM_CleverReso3D> LoadResonance() const {
         auto source = std::unique_ptr<DLM_CleverReso3D>(new DLM_CleverReso3D());
         source->SetUpReso(0, sourceInput.ResonanceWeight1);
@@ -304,6 +310,7 @@ struct CATS3D_Spherical::Impl {
                 ResoPair3D pair;
                 bool external = false;
                 bool ok = source->DrawKernelPair(rng, pair, external);
+                // Original no-boost resonance sampling; boost is not supported here.
                 TVector3 star = ok && external ? source->BuildRstarFromPair(pair, core, rng) : core;
                 double r = star.Mag();
                 if (r >= 80 || r < 1e-12)
@@ -384,13 +391,60 @@ struct CATS3D_Spherical::Impl {
         }
     }
 
+    void BuildMomentumGrid() {
+        const bool half=fullGaussian&&halfGaussianGrid;
+        std::vector<std::thread> ts;
+        for (int t = 0; t < 3; t++)
+            ts.emplace_back([&, t]() {
+                std::vector<double> Y;
+                for (int i = t; i < N; i += 3)
+                    for (int j = 0; j < N; j++)
+                        for (int k = half?N/2:0; k < N; k++) {
+                            size_t n = (size_t(i) * N + j) * N + k;
+                            double x = -199 + 2 * i, y = -199 + 2 * j, z = -199 + 2 * k, q;
+                            if (betaT != 0)
+                                x = CATS3D_LCMSBoost::RelativeMomentumToPRF(x, y, z, betaT)[0];
+                            q = std::sqrt(x * x + y * y + z * z);
+                            basis(z / q, std::atan2(y, x), Y);
+                            size_t at=half?(size_t(i)*N+j)*(N/2)+(k-N/2):n;
+                            for (int h = 0; h < H; h++)
+                                // Full Gaussian uses contiguous harmonics at each q, avoiding
+                                // multi-gigabyte strided reads. Legacy layout stays unchanged.
+                                Ygrid[fullGaussian?at*H+h:size_t(h)*NN+n] = Y[h];
+                            double iq = q * 2;
+                            qindex[n] = std::min(NQ - 2, int(iq));interp[n] = iq - qindex[n];
+                            if(half){size_t mirror=(size_t(N-1-i)*N+N-1-j)*N+N-1-k;qindex[mirror]=qindex[n];interp[mirror]=interp[n];}
+                        }
+            });
+        for (auto &t : ts) t.join();
+    }
+    void BuildLCMSWaveFunctionKernel() {
+        // r*=a(n) r_LCMS, n*=B n/a. Integrate the unchanged LCMS density.
+        // Cache radius is r*, so d^3r_LCMS = r*^2 dr* dOmega_LCMS/a^3.
+        // This is the pullback of the kernel, not a rescaling of source radii.
+        leg(LCMS_NU, muLCMS, mwLCMS);
+        kernelAngularLCMS.resize(LCMS_NU * LCMS_NP * H);
+        radialScaleLCMS.resize(LCMS_NU * LCMS_NP);
+        std::vector<double> Y;
+        for (int u = 0; u < LCMS_NU; ++u)
+            for (int p = 0; p < LCMS_NP; ++p) {
+                double phi = 2 * kPi * (p + .5) / LCMS_NP;
+                double st = std::sqrt(1 - muLCMS[u] * muLCMS[u]);
+                double x = gammaT * st * std::cos(phi), y = st * std::sin(phi), z = muLCMS[u];
+                double a = std::sqrt(x*x + y*y + z*z);
+                radialScaleLCMS[u * LCMS_NP + p] = a;
+                basis(z/a, std::atan2(y, x), Y);
+                for (int h = 0; h < H; ++h)
+                    kernelAngularLCMS[(u * LCMS_NP + p) * H + h] = Y[h] * mwLCMS[u] * 2*kPi/LCMS_NP;
+            }
+    }
     void Initialize() {
         if (initialized)
             return;
         if (kernelFile.empty())
             throw std::runtime_error("SetKernelFileName before KillTheCat");
         for (int l = 0; l <= LM; l += 2)
-            for (int m = 0; m <= l; m += 2) {
+            for (int m = 0; m <= l; m += fullGaussian ? 1 : 2) {
                 double n = std::sqrt((2 * l + 1) / (4 * kPi) *
                                      std::exp(std::lgamma(l - m + 1) - std::lgamma(l + m + 1))) *
                            (m ? std::sqrt(2.) : 1.);
@@ -420,7 +474,7 @@ struct CATS3D_Spherical::Impl {
                     Ysource[(u * NP + p) * H + h] = Y[h] * mw[u] * 2 * kPi / NP;
             }
 
-        Ygrid.resize(size_t(H) * NN);
+        Ygrid.resize(size_t(H) * ((fullGaussian&&halfGaussianGrid)?NN/2:NN));
         interp.resize(NN);
         qindex.resize(NN);
         delta.resize(NN);
@@ -431,26 +485,8 @@ struct CATS3D_Spherical::Impl {
             lambda.assign(NN, 1);
         if (normweights.empty())
             normweights.assign(NN, 0);
-        std::vector<std::thread> ts;
-        for (int t = 0; t < 3; t++)
-            ts.emplace_back([&, t]() {
-                std::vector<double> Y;
-                for (int i = t; i < N; i += 3)
-                    for (int j = 0; j < N; j++)
-                        for (int k = 0; k < N; k++) {
-                            size_t n = (size_t(i) * N + j) * N + k;
-                            double x = -199 + 2 * i, y = -199 + 2 * j, z = -199 + 2 * k,
-                                   q = std::sqrt(x * x + y * y + z * z);
-                            basis(z / q, std::atan2(y, x), Y);
-                            for (int h = 0; h < H; h++)
-                                Ygrid[size_t(h) * NN + n] = Y[h];
-                            double iq = q * 2;
-                            qindex[n] = std::min(NQ - 2, int(iq));
-                            interp[n] = iq - qindex[n];
-                        }
-            });
-        for (auto &t : ts)
-            t.join();
+        BuildMomentumGrid();
+        BuildLCMSWaveFunctionKernel();
         initialized = true;
     }
     void Calculate() {
@@ -468,8 +504,18 @@ struct CATS3D_Spherical::Impl {
         }
         if (any && !all)
             throw std::runtime_error("Supply either all response axes or none");
+        if (betaT != 0 && sourceMode != sGaussian)
+            throw std::invalid_argument("LCMS wave-function convolution currently supports Gaussian effective 3D sources only");
+        const bool lcms = betaT != 0;
+        const int nu = lcms ? LCMS_NU : NU, np = lcms ? LCMS_NP : NP;
+        const auto &angles = lcms ? muLCMS : mu;
+        const auto &weights = lcms ? mwLCMS : mw;
         const double *par = parameters.data();
-        std::vector<double> D(NR * NU * NP), S(NR * H, 0);
+        const double aOS=par[3], bOL=longitudinalCross[0], cSL=longitudinalCross[1];
+        const double determinant=1+2*aOS*bOL*cSL-aOS*aOS-bOL*bOL-cSL*cSL;
+        if(fullGaussian && (sourceMode!=sGaussian || betaT!=0 || !(determinant>1e-8) || std::abs(bOL)>=1 || std::abs(cSL)>=1))
+            throw std::invalid_argument("Full Gaussian covariance must be positive definite; Gaussian no-boost only");
+        std::vector<double> D(NR * nu * np), S(NR * H, 0);
         A.assign(NQ * H, 0);
         double normS = 0;
         if (sourceMode == sResonance) {
@@ -480,19 +526,35 @@ struct CATS3D_Spherical::Impl {
         } else {
             double rho = par[3];
             for (int r = 0; r < NR; r++)
-                for (int u = 0; u < NU; u++)
-                    for (int p = 0; p < NP; p++) {
-                        double phi = 2 * kPi * (p + .5) / NP, st = std::sqrt(1 - mu[u] * mu[u]),
+                for (int u = 0; u < nu; u++)
+                    for (int p = 0; p < np; p++) {
+                        double phi = 2 * kPi * (p + .5) / np, st = std::sqrt(1 - angles[u] * angles[u]),
                                x = rr[r] * st * std::cos(phi) / par[0],
-                               y = rr[r] * st * std::sin(phi) / par[1], z = rr[r] * mu[u] / par[2];
+                               y = rr[r] * st * std::sin(phi) / par[1], z = rr[r] * angles[u] / par[2];
+                        double a = lcms ? radialScaleLCMS[u * np + p] : 1.;
+                        if (lcms) {
+                            x /= a; y /= a; z /= a;
+                            // Inverse sampling map for r*=B(r-beta*cDeltaTime):
+                            // evaluate the unchanged LCMS density at r=B^-1 r*+beta*cDeltaTime.
+                            x += betaT * cDeltaTime / par[0];
+                        }
+
                         double v = std::exp(
                             -(x * x - 2 * rho * x * y + y * y) / (4 * (1 - rho * rho)) - z * z / 4);
-                        D[(r * NU + u) * NP + p] = v;
-                        normS += v * mw[u] * 2 * kPi / NP * rw[r] * rr[r] * rr[r];
+                        if(fullGaussian) {
+                            const double quadratic=(1-cSL*cSL)*x*x+(1-bOL*bOL)*y*y+(1-aOS*aOS)*z*z
+                                +2*(bOL*cSL-aOS)*x*y+2*(aOS*cSL-bOL)*x*z+2*(aOS*bOL-cSL)*y*z;
+                            v=std::exp(-quadratic/(4*determinant));
+                        }
+                        if (lcms)
+                            v /= a*a*a; // LCMS volume measure on cached PRF radial nodes.
+
+                        D[(r * nu + u) * np + p] = v;
+                        normS += v * weights[u] * 2 * kPi / np * rw[r] * rr[r] * rr[r];
                     }
         }
-        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, NR, H, NU * NP, 1., D.data(),
-                    NU * NP, Ysource.data(), H, 0., S.data(), H);
+        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, NR, H, nu * np, 1., D.data(),
+                    nu * np, lcms ? kernelAngularLCMS.data() : Ysource.data(), H, 0., S.data(), H);
         for (int r = 0; r < NR; r++)
             for (int h = 0; h < H; h++)
                 S[r * H + h] *= 2 * kPi * rw[r] * rr[r] * rr[r] / normS;
@@ -500,21 +562,23 @@ struct CATS3D_Spherical::Impl {
             for (int r = 0; r < NR; r++)
                 for (int h = 0; h < H; h++)
                     A[q * H + h] += K[(size_t(q) * NR + r) * 9 + hs[h].l / 2] * S[r * H + h];
+        const bool half=fullGaussian&&halfGaussianGrid;
+        const size_t count=half?NN/2:NN;
         std::vector<std::thread> ts;
         for (int t = 0; t < 3; t++)
             ts.emplace_back([&, t]() {
-                size_t lo = NN * t / 3, hi = NN * (t + 1) / 3;
-                for (size_t n = lo; n < hi; n++) {
-                    int q = qindex[n];
-                    double w = interp[n], v = 0;
+                size_t lo = count * t / 3, hi = count * (t + 1) / 3;
+                for (size_t at = lo; at < hi; at++) {
+                    size_t n=at,mirror=at;
+                    if(half){int i=at/(N*(N/2)),j=(at/(N/2))%N,k=at%(N/2)+N/2;n=(size_t(i)*N+j)*N+k;mirror=(size_t(N-1-i)*N+N-1-j)*N+N-1-k;}
+                    int q=qindex[n];double w=interp[n],v=0;
                     for (int h = 0; h < H; h++)
-                        v += ((1 - w) * A[q * H + h] + w * A[(q + 1) * H + h]) *
-                             Ygrid[size_t(h) * NN + n];
-                    delta[n] = v * lambda[n];
+                        v += ((1-w)*A[q*H+h]+w*A[(q+1)*H+h])*Ygrid[fullGaussian?at*H+h:size_t(h)*NN+n];
+                    delta[n]=v*lambda[n];
+                    if(half)delta[mirror]=v*lambda[mirror];
                 }
             });
-        for (auto &t : ts)
-            t.join();
+        for (auto &t : ts) t.join();
         if (response[0].empty()) {
             fine = delta;
         } else {
@@ -554,6 +618,21 @@ void CATS3D_Spherical::SetSourceMode(SourceMode m) {
 void CATS3D_Spherical::SetAnaSource(double a, double b, double c, double d) {
     impl->parameters = {{a, b, c, d}};
     impl->ready = false;
+}
+void CATS3D_Spherical::SetGaussianCrossTerms(double rhoOL,double rhoSL) {
+    if(!std::isfinite(rhoOL)||!std::isfinite(rhoSL)||std::abs(rhoOL)>=1||std::abs(rhoSL)>=1)
+        throw std::invalid_argument("Gaussian correlations must be finite and within (-1,1)");
+    if(impl->sourceMode!=sGaussian || impl->betaT!=0)
+        throw std::invalid_argument("Full Gaussian cross terms currently require no boost");
+    if(!impl->fullGaussian && impl->initialized)
+        throw std::logic_error("Enable Gaussian cross terms before first KillTheCat");
+    impl->fullGaussian=true;impl->longitudinalCross={{rhoOL,rhoSL}};impl->ready=false;
+}
+void CATS3D_Spherical::SetGaussianMomentumHalfCache(bool enabled) {
+    if(enabled==impl->halfGaussianGrid)return;
+    if(impl->initialized)throw std::logic_error("Configure momentum cache before first KillTheCat");
+    if(enabled&&(impl->sourceMode!=sGaussian||impl->betaT!=0))throw std::invalid_argument("Half cache currently requires Gaussian no-boost");
+    impl->halfGaussianGrid=enabled;
 }
 void CATS3D_Spherical::SetAnaSource(unsigned i, double v) {
     if (i >= 4)
@@ -605,6 +684,29 @@ void CATS3D_Spherical::SetSourceSeed(unsigned n) {
     impl->resonance.reset();
     impl->ready = false;
 }
+void CATS3D_Spherical::SetTransverseBoost(double beta) {
+    double gamma = CATS3D_LCMSBoost::Gamma(beta);
+    if (beta < 0)
+        throw std::invalid_argument("OSL transverse beta must satisfy 0<=betaT<1");
+    if (beta == impl->betaT)
+        return;
+    impl->betaT = beta;
+    impl->gammaT = gamma;
+    impl->resonance.reset();
+    impl->ready = false;
+    if (impl->initialized) {
+        impl->BuildMomentumGrid();
+        impl->BuildLCMSWaveFunctionKernel();
+    }
+}
+double CATS3D_Spherical::GetTransverseBoost() const { return impl->betaT; }
+void CATS3D_Spherical::SetRelativeEmissionTime(double value) {
+    if (!std::isfinite(value))
+        throw std::invalid_argument("Fixed cDeltaTime must be finite");
+    impl->cDeltaTime = value;
+    impl->ready = false;
+}
+double CATS3D_Spherical::GetRelativeEmissionTime() const { return impl->cDeltaTime; }
 void CATS3D_Spherical::SetLambdaGrid(const std::vector<float> &v) {
     if (v.size() != NN)
         throw std::invalid_argument("Lambda grid must contain 200^3 cells");
@@ -659,6 +761,8 @@ double CATS3D_Spherical::GetCorrFun(double x, double y, double z) const {
 }
 double CATS3D_Spherical::GetCoreCorrFun(double x, double y, double z) const {
     impl->RequireReady();
+    if (impl->betaT != 0)
+        x = CATS3D_LCMSBoost::RelativeMomentumToPRF(x, y, z, impl->betaT)[0];
     double q = std::sqrt(x * x + y * y + z * z);
     if (q == 0)
         return 0;

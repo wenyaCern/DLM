@@ -22,6 +22,14 @@ class CATS3D_Spherical {
     void SetSourceMode(SourceMode mode);
     void SetAnaSource(double Rout, double Rside, double Rlong, double rho = 0.0);
     void SetAnaSource(unsigned whichParameter, double value);
+    // Opt-in full Gaussian covariance. Configure before the first KillTheCat().
+    // rhoOS is the existing rho parameter; these add rhoOL and rhoSL.
+    // Uses all m for even l and the complete signed 200^3 momentum cache.
+    // Currently supported for Gaussian no-boost only; legacy paths are unchanged.
+    void SetGaussianCrossTerms(double rhoOL, double rhoSL);
+    // Optional exact q-inversion cache for the full Gaussian; default is full q grid.
+    void SetGaussianMomentumHalfCache(bool enabled);
+
     double GetAnaSourcePar(unsigned whichParameter) const;
     // Fixed proposal for common-random-number integration, not fixed fit radii.
     void SetSourceReferenceParameters(double Rout, double Rside, double Rlong, double rho);
@@ -32,6 +40,15 @@ class CATS3D_Spherical {
     void SetResonanceMeanCtau(double ctauFm);
     void SetSourceMcIterations(unsigned long count);
     void SetSourceSeed(unsigned seed);
+    // Optional LCMS->PRF transformation; default betaT=0 reproduces the legacy path.
+    // Source R/rho and all public q arguments remain defined in LCMS.
+    // Gaussian effective 3D source stays in LCMS; cached WF coordinates are mapped to PRF.
+    // Nonzero beta currently supports Gaussian only. beta=0 preserves no-boost sources.
+    void SetTransverseBoost(double betaT);
+    double GetTransverseBoost() const;
+    // Fixed signed c*delta-t (fm), coordinate mapping only; no time distribution.
+    void SetRelativeEmissionTime(double cDeltaTimeFm);
+    double GetRelativeEmissionTime() const;
 
     // Flat index (out*200+side)*200+long, signed q centers -199:2:199 MeV/c.
     // Lambda grid includes any long-lived pair correction, exactly once.
