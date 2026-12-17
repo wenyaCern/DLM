@@ -1,5 +1,9 @@
 # Fit
 
+For raw `hSE` and `hME`, see [Gaussian fits with a fresh baseline pre-fit](raw_counts/README.md).
+
+## Legacy prepared inputs
+
 Entry: fit_CATS3D_Spherical.cpp, with a preparation/build/run wrapper run.py.
 
 The adapter preserves the former standalone fit's input preparation, response normalization, geometric-bin point interpolation, lambda interpolation/long-lived correction, normalization weights, fixed baseline multiplication, raw 3D SE/ME profile-Poisson likelihood and Minuit/HESSE procedure. It delegates the source/convolution/response sequence to CATS3D_Spherical::KillTheCat at each trial.

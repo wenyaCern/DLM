@@ -21,6 +21,7 @@ CATS_TUTORIAL_2019/OutputFiles/*
 
 # Spherical calculation: source is versioned, generated data/builds stay local.
 /CATS_3D_Spherical/build/
+/CATS_3D_Spherical/build_raw_counts/
 /CATS_3D_Spherical/cache/
 /CATS_3D_Spherical/results/
 /CATS_3D_Spherical/**/__pycache__/

@@ -1,13 +1,17 @@
 # CATS_3D_Spherical
 
-Three executable modules using the same installed `CATS3D_Spherical` class. Numerical implementation lives in `../CATS/CATS3D_Spherical.h`, `.cpp`, and `CATS3D_SphericalKernel.cpp`; it is compiled into `../install/lib/libCATS.dylib`. The original Cartesian/adaptive CATS3D class and old fit results remain available.
+For **Gaussian fits from raw hSE/hME**, use [fit/raw_counts/run.py](fit/raw_counts/run.py).
+It reads the measured bin edges directly (including 51 bins over ±0.2 GeV/c)
+and performs a new baseline pre-fit for every input pair.
+
+The three modules use the same installed `CATS3D_Spherical` class. Numerical implementation lives in `../CATS/CATS3D_Spherical.h`, `.cpp`, and `CATS3D_SphericalKernel.cpp`; it is compiled into `../install/lib/libCATS.dylib`. The original Cartesian/adaptive CATS3D class and old fit results remain available.
 
 ```
 CATS_3D_Spherical/
   kernel_calculation/  # unchanged binary kernel generation
   direct_cf/           # fixed-parameter core CF, without fitting
   fit/       # ROOT input preparation, baseline, PML, Minuit
-  build/bin/           # three compiled executables
+  build/bin/           # compiled executables
 ```
 
 ## Build
@@ -27,7 +31,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 2
 ```
 
-Binaries: `build/bin/build_kernel_CATS3D_Spherical`, `build/bin/direct_cf_CATS3D_Spherical`, and `build/bin/fit_CATS3D_Spherical`.
+Binaries: `build/bin/build_kernel_CATS3D_Spherical`, `build/bin/direct_cf_CATS3D_Spherical`, `build/bin/fit_CATS3D_Spherical`, and `build/bin/fit_CATS3D_Spherical_rawCounts`.
 
 ## 1. Kernel calculation
 
@@ -52,6 +56,14 @@ build/bin/direct_cf_CATS3D_Spherical \
 Fixed parameters, no fitting. This entry writes **core CF only**, without lambda dilution, baseline or smearing. Output includes `hCk3D`, `gCF_out`, `gCF_side`, `gCF_long`, source parameters and definitions. The class itself also exposes lambda, response and normalization setters; those are used by the fit module. Set `--source gaussian` for the Gaussian calculation. EPOS input defaults point to the existing CATS_3D/inputs/EPOS_data PR/RR files; override with `--pr` and `--rr`.
 
 ## 3. Fit
+
+### Native raw counts (Gaussian)
+
+Follow the [raw-count instructions](fit/raw_counts/README.md) to check the input
+or run the baseline and source fits. The following prepared-input example uses
+a different workflow.
+
+### Legacy prepared inputs
 
 Prepare inputs in a NEW output directory with the wrapper:
 
